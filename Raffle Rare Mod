@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Drop Queue MVP</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --accent-color: #00FF66;
+            --text-color: #ffffff;
+            --muted-color: #888888;
+            --card-bg: #161616;
+            --font-main: 'Inter', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .brand-logo {
+            width: 140px;
+            height: auto;
+            margin-top: 20px;
+            margin-bottom: 40px;
+            object-fit: contain;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            flex-grow: 1;
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+        }
+
+        p {
+            color: var(--muted-color);
+            font-size: 14px;
+            line-height: 1.4;
+            margin-bottom: 30px;
+        }
+
+        .queue-ticket {
+            background: var(--card-bg);
+            border: 1px solid #222;
+            border-radius: 12px;
+            padding: 30px 20px;
+            width: 100%;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .ticket-number {
+            font-size: 48px;
+            font-weight: 900;
+            color: var(--text-color);
+            letter-spacing: -1px;
+            margin: 10px 0;
+        }
+
+        .live-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-color);
+            border-radius: 50%;
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink {
+            0% { opacity: 0.3; }
+            50% { opacity: 1; }
+            100% { opacity: 0.3; }
+        }
+
+        .progress-container {
+            width: 100%;
+            background: #222;
+            height: 6px;
+            border-radius: 3px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--accent-color);
+            width: 5%;
+            transition: width 1s linear;
+        }
+
+        .product-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            width: 100%;
+            overflow: hidden;
+            margin-bottom: 20px;
+            border: 1px solid #222;
+        }
+
+        .product-img {
+            width: 100%;
+            height: 280px;
+            background-color: #222;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .product-info {
+            padding: 20px;
+            text-align: left;
+        }
+
+        .product-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .product-price {
+            font-size: 16px;
+            color: var(--accent-color);
+            font-weight: 700;
+            margin-bottom: 15px;
+        }
+
+        .size-selector {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .size-btn {
+            background: transparent;
+            border: 1px solid #333;
+            color: var(--text-color);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            flex: 1;
+            transition: all 0.2s;
+        }
+
+        .size-btn.active {
+            background: var(--text-color);
+            color: var(--bg-color);
+            border-color: var(--text-color);
+        }
+
+        .action-timer {
+            font-size: 20px;
+            font-weight: 700;
+            color: #FF3B30;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .main-btn {
+            background: var(--text-color);
+            color: var(--bg-color);
+            border: none;
+            padding: 16px;
+            width: 100%;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: auto;
+        }
+
+        .main-btn-accent {
+            background: var(--accent-color);
+            color: #000;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <img class="brand-logo" src="https://i.imgur.com/8vD05ar.png" alt="Logo">
+
+        <div id="screen-join" class="screen active">
+            <h1>ЗАКРЫТЫЙ ДРОП</h1>
+            <p>Доступ только для участников приватного канала. Количество позиций строго ограничено. Займите место в очереди заранее.</p>
+            
+            <div class="queue-ticket">
+                <div class="live-status"><div class="live-dot"></div>Регистрация открыта</div>
+                <div style="margin-top: 15px; color: var(--muted-color); font-size: 12px;">Ожидают старта:</div>
+                <div class="ticket-number" style="font-size: 32px; color: var(--muted-color);">1,482 чел.</div>
+            </div>
+
+            <button class="main-btn" onclick="joinQueue()">Встать в виртуальную очередь</button>
+        </div>
+
+        <div id="screen-wait" class="screen">
+            <h1>ВЫ В ОЧЕРЕДИ</h1>
+            <p>Не закрывайте приложение. Как только шкала заполнится, у вас будет 5 минут на оформление заказа.</p>
+            
+            <div class="queue-ticket">
+                <div class="live-status"><div class="live-dot"></div>Очередь движется</div>
+                <div style="margin-top: 15px; color: var(--muted-color); font-size: 12px;">Ваш персональный номер:</div>
+                <div class="ticket-number" id="user-number">#0482</div>
+                
+                <div class="progress-container">
+                    <div class="progress-bar" id="queue-progress"></div>
+                </div>
+                
+                <div style="color: var(--muted-color); font-size: 13px;" id="queue-eta">Перед вами: 14 человек</div>
+            </div>
+        </div>
+
+        <div id="screen-buy" class="screen">
+            <div class="action-timer">
+                <span>⏱ ТАЙМЕР ПАНИКИ:</span>
+                <span id="countdown">05:00</span>
+            </div>
+            
+            <h1>ДОСТУП ОТКРЫТ!</h1>
+            <p>Ваша очередь подошла. Если не завершить заказ за 5 минут, корзина аннулируется.</p>
+
+            <div class="product-card">
+                <div class="product-img" style="background-image: url('https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=600&q=80');"></div>
+                <div class="product-info">
+                    <div class="product-title">OVERSIZE HOODIE "DECONSTRUCT"</div>
+                    <div class="product-price">4 500 ₽</div>
+                    <div style="color: var(--muted-color); font-size: 12px; margin-bottom: 5px;">ВЫБЕРИТЕ РАЗМЕР:</div>
+                    <div class="size-selector">
+                        <button class="size-btn active" onclick="selectSize(this)">S</button>
+                        <button class="size-btn" onclick="selectSize(this)">M</button>
+                        <button class="size-btn" onclick="selectSize(this)">L</button>
+                    </div>
+                </div>
+            </div>
+
+            <button class="main-btn main-btn-accent" onclick="triggerPayment()">ОПЛАТИТЬ ЧЕРЕЗ СБП / РУ-КАРТУ</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        if (tg) {
+            tg.expand();
+            tg.ready();
+        }
+
+        let currentPosition = 14;
+        let totalSteps = currentPosition;
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function joinQueue() {
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            showScreen('screen-wait');
+            startQueueSimulation();
+        }
+
+        function startQueueSimulation() {
+            const progressBar = document.getElementById('queue-progress');
+            const queueEta = document.getElementById('queue-eta');
+            
+            const interval = setInterval(() => {
+                currentPosition--;
+                
+                let percent = ((totalSteps - currentPosition) / totalSteps) * 100;
+                progressBar.style.width = `${percent}%`;
+                
+                if (currentPosition > 0) {
+                    queueEta.innerText = `Перед вами: ${currentPosition} человек`;
+                    if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+                } else {
+                    clearInterval(interval);
+                    goToPurchaseScreen();
+                }
+            }, 1500);
+        }
+
+        function goToPurchaseScreen() {
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
+            showScreen('screen-buy');
+            
+            let time = 300;
+            const countdownEl = document.getElementById('countdown');
+            
+            const timer = setInterval(() => {
+                let minutes = Math.floor(time / 60);
+                let seconds = time % 60;
+                seconds = seconds < 10 ? '0' + seconds : seconds;
+                countdownEl.innerText = `0${minutes}:${seconds}`;
+                
+                if (time === 0) {
+                    clearInterval(timer);
+                    alert('Ваше время истекло! Место утеряно.');
+                    showScreen('screen-join');
+                }
+                time--;
+            }, 1000);
+        }
+
+        function selectSize(btn) {
+            document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+        }
+
+        function triggerPayment() {
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('heavy');
+            
+            if (tg && tg.showPopup) {
+                tg.showPopup({
+                    title: 'ЮKassa / СБП Платеж',
+                    message: 'Демо-вызов Bot Pay API. Сумма к оплате: 4 500 ₽. Транзакция защищена банками РФ.',
+                    buttons: [{id: 'pay', type: 'default', text: 'Подтвердить оплату'}]
+                });
+            } else {
+                alert('Инициация оплаты через ЮKassa (СБП) на сумму 4 500 рублей!');
+            }
+        }
+    </script>
+</body>
+</html>
